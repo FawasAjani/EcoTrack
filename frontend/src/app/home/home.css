@@ -356,17 +356,17 @@
   line-height: 1.6;
 }
 
-/* Daily emissions breakdown */
+/* Daily emissions breakdown - compact layout */
 .daily-breakdown {
   margin-top: 8px;
 }
 
 .daily-emissions-row {
-  padding: 17px 0;
+  padding: 10px 0;
   display: grid;
-  grid-template-columns: 75px minmax(0, 1fr);
+  grid-template-columns: 65px minmax(0, 1fr);
   align-items: start;
-  gap: 15px;
+  gap: 10px;
   border-bottom: 1px solid #edf2ee;
 }
 
@@ -375,35 +375,35 @@
 }
 
 .daily-date {
-  padding-top: 5px;
+  padding-top: 4px;
   color: #42624b;
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 700;
 }
 
 .daily-values {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 9px;
+  gap: 6px;
   color: #78877d;
-  font-size: 11px;
+  font-size: 10px;
   text-align: left;
 }
 
 .daily-values span,
 .daily-values strong {
   min-width: 0;
-  padding: 9px 10px;
-  border-radius: 7px;
+  padding: 6px 8px;
+  border-radius: 6px;
   background: #f7faf7;
-  line-height: 1.5;
+  line-height: 1.4;
   overflow-wrap: anywhere;
 }
 
 .daily-values strong {
   color: #197a40;
   background: #eaf5ed;
-  font-size: 11px;
+  font-size: 10px;
 }
 
 /* Chart placeholder - retained for reuse */
@@ -604,7 +604,8 @@
 
   .daily-emissions-row {
     grid-template-columns: 1fr;
-    gap: 9px;
+    gap: 6px;
+    padding: 10px 0;
   }
 
   .daily-date {

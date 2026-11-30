@@ -1,4 +1,56 @@
 
+/* Navbar */
+.navbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 18px 40px;
+  background: var(--card-background);
+  border-bottom: 1px solid var(--border-color);
+  gap: 20px;
+}
+
+.brand {
+  font-size: 22px;
+  font-weight: 700;
+  text-decoration: none;
+  color: var(--primary-color);
+  white-space: nowrap;
+}
+
+.nav-links {
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  flex-wrap: wrap;
+}
+
+.nav-links a {
+  text-decoration: none;
+  color: var(--text-color);
+  font-weight: 500;
+  transition: color 0.2s ease;
+}
+
+.nav-links a:hover,
+.nav-links a.active {
+  color: var(--primary-color);
+}
+
+/* Navbar responsive layout */
+@media (max-width: 900px) {
+  .navbar {
+    flex-direction: column;
+    align-items: flex-start;
+    padding: 18px 20px;
+  }
+
+  .nav-links {
+    gap: 15px;
+  }
+}
+
+/* Eco Assistant container */
 .assistant-container {
   max-width: 1200px;
   margin: 0 auto;
@@ -24,7 +76,6 @@
 }
 
 /* Header buttons */
-
 .header-buttons {
   display: flex;
   align-items: center;
@@ -60,6 +111,7 @@
   cursor: not-allowed;
 }
 
+/* Intro card */
 .intro-card {
   padding: 22px;
   margin-bottom: 25px;
@@ -77,6 +129,7 @@
   color: var(--text-secondary);
 }
 
+/* Recommendations */
 .recommendations-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
@@ -143,6 +196,7 @@
   color: var(--text-secondary);
 }
 
+/* Status messages */
 .status-message,
 .error-message {
   padding: 25px;
@@ -157,7 +211,6 @@
 }
 
 /* Eco Assistant chat section */
-
 .chat-section {
   margin-top: 35px;
   padding: 25px;
@@ -270,7 +323,6 @@
 }
 
 /* Responsive layout */
-
 @media (max-width: 650px) {
   .assistant-container {
     padding: 18px;
