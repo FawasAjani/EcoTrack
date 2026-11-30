@@ -11,6 +11,11 @@ import {
 import { RouterLink } from '@angular/router';
 import { DecimalPipe } from '@angular/common';
 import { Activity, ActivityService } from '../services/activity';
+import { FoodEntry, FoodService } from '../services/food.service';
+import {
+  ElectricityEntry,
+  ElectricityService
+} from '../services/electricity.service';
 import {
   Chart,
   ChartConfiguration,
@@ -27,6 +32,8 @@ interface DailyEmissionSummary {
   hasCo2Data: boolean;
   hasCo2eData: boolean;
   activityCount: number;
+  foodEntryCount: number;
+  electricityEntryCount: number;
 }
 
 type ChartChoice =
@@ -50,8 +57,15 @@ export class WeeklySummary implements OnInit, AfterViewInit, OnDestroy {
   weeklyChartCanvas?: ElementRef<HTMLCanvasElement>;
 
   activities: Activity[] = [];
+  foodEntries: FoodEntry[] = [];
+  electricityEntries: ElectricityEntry[] = [];
+
   isLoading = false;
   errorMessage = '';
+
+  activityErrorMessage = '';
+  foodErrorMessage = '';
+  electricityErrorMessage = '';
 
   selectedChart: ChartChoice = 'bar';
   selectedEmissionMetric: 'co2' | 'co2e' = 'co2';
@@ -83,11 +97,13 @@ export class WeeklySummary implements OnInit, AfterViewInit, OnDestroy {
 
   constructor(
     private activityService: ActivityService,
+    private foodService: FoodService,
+    private electricityService: ElectricityService,
     private cdr: ChangeDetectorRef
   ) {}
 
   async ngOnInit(): Promise<void> {
-    await this.loadActivities();
+    await this.loadWeeklyData();
   }
 
   ngAfterViewInit(): void {
@@ -99,24 +115,61 @@ export class WeeklySummary implements OnInit, AfterViewInit, OnDestroy {
     this.chart?.destroy();
   }
 
-  async loadActivities(): Promise<void> {
+  async loadWeeklyData(): Promise<void> {
     this.isLoading = true;
     this.errorMessage = '';
+    this.activityErrorMessage = '';
+    this.foodErrorMessage = '';
+    this.electricityErrorMessage = '';
 
     this.chart?.destroy();
     this.chart = undefined;
 
-    try {
-      this.activities = await this.activityService.getActivities();
-    } catch (error) {
-      console.error('Unable to load weekly activities:', error);
-      this.errorMessage =
-        'Unable to load your activities. Please try again.';
-    } finally {
-      this.isLoading = false;
-      this.cdr.detectChanges();
-      this.renderChart();
+    const results = await Promise.allSettled([
+      this.activityService.getActivities(),
+      this.foodService.getFoodEntries(),
+      this.electricityService.getElectricityEntries()
+    ]);
+
+    if (results[0].status === 'fulfilled') {
+      this.activities = results[0].value;
+    } else {
+      console.error('Unable to load weekly activities:', results[0].reason);
+      this.activities = [];
+      this.activityErrorMessage = 'Unable to load activity history.';
     }
+
+    if (results[1].status === 'fulfilled') {
+      this.foodEntries = results[1].value;
+    } else {
+      console.error('Unable to load weekly food entries:', results[1].reason);
+      this.foodEntries = [];
+      this.foodErrorMessage = 'Unable to load food history.';
+    }
+
+    if (results[2].status === 'fulfilled') {
+      this.electricityEntries = results[2].value;
+    } else {
+      console.error(
+        'Unable to load weekly electricity entries:',
+        results[2].reason
+      );
+      this.electricityEntries = [];
+      this.electricityErrorMessage = 'Unable to load electricity history.';
+    }
+
+    if (results.every(result => result.status === 'rejected')) {
+      this.errorMessage = 'Unable to load your weekly data. Please try again.';
+    }
+
+    this.isLoading = false;
+    this.cdr.detectChanges();
+    this.renderChart();
+  }
+
+  // Retain the old method name if the template uses it for the Retry button.
+  async loadActivities(): Promise<void> {
+    await this.loadWeeklyData();
   }
 
   onChartChange(value: string): void {
@@ -160,22 +213,52 @@ export class WeeklySummary implements OnInit, AfterViewInit, OnDestroy {
     return start;
   }
 
-  get weeklyActivities(): Activity[] {
+  private isInCurrentWeek(date: string): boolean {
     const start = this.formatDate(this.startOfWeek);
 
     const endDate = new Date(this.startOfWeek);
     endDate.setDate(endDate.getDate() + 7);
 
     const end = this.formatDate(endDate);
+    const normalised = this.normaliseDate(date);
 
-    return this.activities.filter(activity => {
-      const date = this.normaliseDate(activity.date);
-      return date >= start && date < end;
-    });
+    return normalised >= start && normalised < end;
+  }
+
+  get weeklyActivities(): Activity[] {
+    return this.activities.filter(activity =>
+      this.isInCurrentWeek(activity.date)
+    );
+  }
+
+  get weeklyFoodEntries(): FoodEntry[] {
+    return this.foodEntries.filter(entry =>
+      this.isInCurrentWeek(entry.activity_date)
+    );
+  }
+
+  get weeklyElectricityEntries(): ElectricityEntry[] {
+    return this.electricityEntries.filter(entry =>
+      this.isInCurrentWeek(entry.activity_date)
+    );
   }
 
   get weeklyActivityCount(): number {
     return this.weeklyActivities.length;
+  }
+
+  get weeklyFoodEntryCount(): number {
+    return this.weeklyFoodEntries.length;
+  }
+
+  get weeklyElectricityEntryCount(): number {
+    return this.weeklyElectricityEntries.length;
+  }
+
+  get weeklyRecordCount(): number {
+    return this.weeklyActivityCount +
+      this.weeklyFoodEntryCount +
+      this.weeklyElectricityEntryCount;
   }
 
   get activitiesWithUnavailableEmissions(): number {
@@ -186,31 +269,66 @@ export class WeeklySummary implements OnInit, AfterViewInit, OnDestroy {
   }
 
   get totalWeeklyCo2(): number | null {
-    const recorded = this.weeklyActivities.filter(
+    const activityRecords = this.weeklyActivities.filter(
       activity => activity.emissionsKgCo2 !== null
     );
 
-    if (recorded.length === 0) {
+    const electricityRecords = this.weeklyElectricityEntries;
+
+    if (
+      activityRecords.length === 0 &&
+      electricityRecords.length === 0
+    ) {
       return null;
     }
 
-    return recorded.reduce(
+    const activityTotal = activityRecords.reduce(
       (total, activity) => total + activity.emissionsKgCo2!,
+      0
+    );
+
+    const electricityTotal = electricityRecords.reduce(
+      (total, entry) => total + entry.emissions_kg_co2,
+      0
+    );
+
+    return activityTotal + electricityTotal;
+  }
+
+  get totalWeeklyCo2e(): number | null {
+    const activityRecords = this.weeklyActivities.filter(
+      activity => activity.emissionsKgCo2e !== null
+    );
+
+    const foodRecords = this.weeklyFoodEntries;
+
+    if (activityRecords.length === 0 && foodRecords.length === 0) {
+      return null;
+    }
+
+    const activityTotal = activityRecords.reduce(
+      (total, activity) => total + activity.emissionsKgCo2e!,
+      0
+    );
+
+    const foodTotal = foodRecords.reduce(
+      (total, entry) => total + entry.emissions_kg_co2e,
+      0
+    );
+
+    return activityTotal + foodTotal;
+  }
+
+  get totalWeeklyFoodQuantityGrams(): number {
+    return this.weeklyFoodEntries.reduce(
+      (total, entry) => total + entry.quantity_grams,
       0
     );
   }
 
-  get totalWeeklyCo2e(): number | null {
-    const recorded = this.weeklyActivities.filter(
-      activity => activity.emissionsKgCo2e !== null
-    );
-
-    if (recorded.length === 0) {
-      return null;
-    }
-
-    return recorded.reduce(
-      (total, activity) => total + activity.emissionsKgCo2e!,
+  get totalWeeklyElectricityKwh(): number {
+    return this.weeklyElectricityEntries.reduce(
+      (total, entry) => total + entry.quantity_kwh,
       0
     );
   }
@@ -237,8 +355,15 @@ export class WeeklySummary implements OnInit, AfterViewInit, OnDestroy {
       const dateString = this.formatDate(date);
 
       const dayActivities = this.weeklyActivities.filter(
-        activity =>
-          this.normaliseDate(activity.date) === dateString
+        activity => this.normaliseDate(activity.date) === dateString
+      );
+
+      const dayFoodEntries = this.weeklyFoodEntries.filter(
+        entry => this.normaliseDate(entry.activity_date) === dateString
+      );
+
+      const dayElectricityEntries = this.weeklyElectricityEntries.filter(
+        entry => this.normaliseDate(entry.activity_date) === dateString
       );
 
       const co2Activities = dayActivities.filter(
@@ -249,20 +374,38 @@ export class WeeklySummary implements OnInit, AfterViewInit, OnDestroy {
         activity => activity.emissionsKgCo2e !== null
       );
 
+      const co2 = co2Activities.reduce(
+        (total, activity) => total + activity.emissionsKgCo2!,
+        0
+      );
+
+      const electricityCo2 = dayElectricityEntries.reduce(
+        (total, entry) => total + entry.emissions_kg_co2,
+        0
+      );
+
+      const co2e = co2eActivities.reduce(
+        (total, activity) => total + activity.emissionsKgCo2e!,
+        0
+      );
+
+      const foodCo2e = dayFoodEntries.reduce(
+        (total, entry) => total + entry.emissions_kg_co2e,
+        0
+      );
+
       return {
         label,
         date: dateString,
-        co2: co2Activities.reduce(
-          (total, activity) => total + activity.emissionsKgCo2!,
-          0
-        ),
-        co2e: co2eActivities.reduce(
-          (total, activity) => total + activity.emissionsKgCo2e!,
-          0
-        ),
-        hasCo2Data: co2Activities.length > 0,
-        hasCo2eData: co2eActivities.length > 0,
-        activityCount: dayActivities.length
+        co2: co2 + electricityCo2,
+        co2e: co2e + foodCo2e,
+        hasCo2Data:
+          co2Activities.length > 0 || dayElectricityEntries.length > 0,
+        hasCo2eData:
+          co2eActivities.length > 0 || dayFoodEntries.length > 0,
+        activityCount: dayActivities.length,
+        foodEntryCount: dayFoodEntries.length,
+        electricityEntryCount: dayElectricityEntries.length
       };
     });
   }
@@ -271,8 +414,7 @@ export class WeeklySummary implements OnInit, AfterViewInit, OnDestroy {
     if (
       !this.viewReady ||
       !this.weeklyChartCanvas ||
-      this.isLoading ||
-      this.errorMessage
+      this.isLoading
     ) {
       return;
     }
@@ -317,20 +459,45 @@ export class WeeklySummary implements OnInit, AfterViewInit, OnDestroy {
       case 'doughnut': {
         const categories = new Map<string, number>();
 
-        this.weeklyActivities.forEach(activity => {
-          const emissions = this.selectedEmissionMetric === 'co2'
-            ? activity.emissionsKgCo2
-            : activity.emissionsKgCo2e;
+        if (this.selectedEmissionMetric === 'co2') {
+          this.weeklyActivities.forEach(activity => {
+            if (activity.emissionsKgCo2 !== null) {
+              const category = activity.type || 'Transport';
 
-          if (emissions !== null) {
-            const category = activity.type || 'Other';
+              categories.set(
+                category,
+                (categories.get(category) ?? 0) + activity.emissionsKgCo2
+              );
+            }
+          });
 
+          this.weeklyElectricityEntries.forEach(entry => {
             categories.set(
-              category,
-              (categories.get(category) ?? 0) + emissions
+              'Electricity',
+              (categories.get('Electricity') ?? 0) +
+                entry.emissions_kg_co2
             );
-          }
-        });
+          });
+        } else {
+          this.weeklyActivities.forEach(activity => {
+            if (activity.emissionsKgCo2e !== null) {
+              const category = activity.type || 'Transport';
+
+              categories.set(
+                category,
+                (categories.get(category) ?? 0) + activity.emissionsKgCo2e
+              );
+            }
+          });
+
+          this.weeklyFoodEntries.forEach(entry => {
+            categories.set(
+              'Food',
+              (categories.get('Food') ?? 0) +
+                entry.emissions_kg_co2e
+            );
+          });
+        }
 
         const hasPositiveEmissions = Array.from(categories.values())
           .some(value => value > 0);

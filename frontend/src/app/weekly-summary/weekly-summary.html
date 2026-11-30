@@ -33,7 +33,7 @@
 
     @if (isLoading) {
       <div class="empty-state">
-        <p>Loading your weekly activities...</p>
+        <p>Loading your weekly data...</p>
       </div>
     }
 
@@ -52,13 +52,34 @@
 
     @if (!isLoading && !errorMessage) {
 
-      <!-- Weekly summary cards -->
+      @if (activityErrorMessage || foodErrorMessage || electricityErrorMessage) {
+        <div class="empty-state">
+          <p>Some weekly data could not be loaded:</p>
+          @if (activityErrorMessage) {
+            <p>{{ activityErrorMessage }}</p>
+          }
+          @if (foodErrorMessage) {
+            <p>{{ foodErrorMessage }}</p>
+          }
+          @if (electricityErrorMessage) {
+            <p>{{ electricityErrorMessage }}</p>
+          }
+          <button
+            type="button"
+            class="primary-button"
+            (click)="loadActivities()"
+          >
+            Try Again
+          </button>
+        </div>
+      }
+
+      <!-- Weekly emissions summary -->
       <section class="summary-grid">
 
         <article class="summary-card">
           <span class="card-icon">🌍</span>
           <h3>Total CO₂ Emissions</h3>
-
           <p class="summary-value">
             @if (totalWeeklyCo2 !== null) {
               {{ totalWeeklyCo2 | number:'1.2-2' }} kg
@@ -66,27 +87,12 @@
               Not available
             }
           </p>
-
-          <small>Direct CO₂ emissions this week</small>
-        </article>
-
-        <article class="summary-card">
-          <span class="card-icon">🚶</span>
-          <h3>Activities Recorded</h3>
-
-          <p class="summary-value">{{ weeklyActivityCount }}</p>
-
-          <small>Activities recorded this week</small>
-          <small>
-            {{ activitiesWithUnavailableEmissions }}
-            activities without an emissions estimate
-          </small>
+          <small>Direct CO₂ from transport and electricity</small>
         </article>
 
         <article class="summary-card">
           <span class="card-icon">🌱</span>
           <h3>Total CO₂e Emissions</h3>
-
           <p class="summary-value">
             @if (totalWeeklyCo2e !== null) {
               {{ totalWeeklyCo2e | number:'1.2-2' }} kg
@@ -94,8 +100,38 @@
               Not available
             }
           </p>
+          <small>CO₂e from transport and food</small>
+        </article>
 
-          <small>CO₂-equivalent emissions this week</small>
+        <article class="summary-card">
+          <span class="card-icon">🚶</span>
+          <h3>Activities Recorded</h3>
+          <p class="summary-value">{{ weeklyActivityCount }}</p>
+          <small>Transport activities this week</small>
+          <small>
+            {{ activitiesWithUnavailableEmissions }}
+            activities without an emissions estimate
+          </small>
+        </article>
+
+        <article class="summary-card">
+          <span class="card-icon">🍎</span>
+          <h3>Food Entries</h3>
+          <p class="summary-value">{{ weeklyFoodEntryCount }}</p>
+          <small>
+            {{ totalWeeklyFoodQuantityGrams | number:'1.0-0' }}
+            grams of food recorded
+          </small>
+        </article>
+
+        <article class="summary-card">
+          <span class="card-icon">⚡</span>
+          <h3>Electricity Entries</h3>
+          <p class="summary-value">{{ weeklyElectricityEntryCount }}</p>
+          <small>
+            {{ totalWeeklyElectricityKwh | number:'1.2-2' }}
+            kWh recorded
+          </small>
         </article>
 
       </section>
@@ -106,7 +142,6 @@
         <article class="summary-card">
           <span class="card-icon">📊</span>
           <h3>Daily Average CO₂</h3>
-
           <p class="summary-value">
             @if (averageDailyCo2 !== null) {
               {{ averageDailyCo2 | number:'1.2-2' }} kg
@@ -116,10 +151,10 @@
           </p>
           <small>Average per calendar day</small>
         </article>
+
         <article class="summary-card">
           <span class="card-icon">🌿</span>
           <h3>Daily Average CO₂e</h3>
-
           <p class="summary-value">
             @if (averageDailyCo2e !== null) {
               {{ averageDailyCo2e | number:'1.2-2' }} kg
@@ -127,7 +162,6 @@
               Not available
             }
           </p>
-
           <small>Average per calendar day</small>
         </article>
 
@@ -141,53 +175,53 @@
             <span class="section-label">DATA VISUALISATION</span>
             <h2>Weekly Emissions Charts</h2>
           </div>
-
           <span class="panel-icon">📈</span>
         </div>
 
-        <!-- Chart type and emissions measure selectors -->
-        <div class="chart-controls">
+       
+          
+<div class="chart-controls">
 
-          <label for="chartType">Choose your chart type</label>
+  <div class="chart-control-group">
+    <label for="chartType">Chart type</label>
+    <select
+      id="chartType"
+      [value]="selectedChart"
+      (change)="onChartChange($any($event.target).value)"
+    >
+      @for (option of chartOptions; track option.value) {
+        <option [value]="option.value">
+          {{ option.label }}
+        </option>
+      }
+    </select>
+  </div>
 
-          <select
-            id="chartType"
-            [value]="selectedChart"
-            (change)="onChartChange($any($event.target).value)"
-          >
-            @for (option of chartOptions; track option.value) {
-              <option [value]="option.value">
-                {{ option.label }}
-              </option>
-            }
-          </select>
+  @if (
+    selectedChart === 'pie' ||
+    selectedChart === 'doughnut'
+  ) {
+    <div class="chart-control-group">
+      <label for="emissionMetric">Emissions measure</label>
+      <select
+        id="emissionMetric"
+        [value]="selectedEmissionMetric"
+        (change)="onEmissionMetricChange($any($event.target).value)"
+      >
+        <option value="co2">CO₂</option>
+        <option value="co2e">CO₂e</option>
+      </select>
+    </div>
+  }
 
-          @if (
-            selectedChart === 'pie' ||
-            selectedChart === 'doughnut'
-          ) {
-            <label for="emissionMetric">
-              Choose emissions measure
-            </label>
-
-            <select
-              id="emissionMetric"
-              [value]="selectedEmissionMetric"
-              (change)="onEmissionMetricChange($any($event.target).value)"
-            >
-              <option value="co2">CO₂</option>
-              <option value="co2e">CO₂e</option>
-            </select>
-          }
-
-        </div>
+</div>
+ 
 
         <p class="chart-description">
           Explore your weekly emissions using different visualisations.
         </p>
 
-        <!-- Chart display and empty state -->
-        @if (weeklyActivityCount > 0) {
+        @if (weeklyRecordCount > 0) {
 
           <div class="chart-container">
 
@@ -199,15 +233,12 @@
             @if (showChartEmptyState) {
               <div class="chart-empty-state">
                 <span>📊</span>
-
                 <h3>No positive emissions data available</h3>
-
                 <p>
                   No positive
                   {{ selectedEmissionMetric === 'co2' ? 'CO₂' : 'CO₂e' }}
                   emissions are available for this week.
                 </p>
-
                 <small>
                   Try another emissions measure or check again
                   when more emissions estimates are available.
@@ -223,7 +254,7 @@
             <span>📊</span>
             <h3>No chart data available</h3>
             <p>
-              Record activities with available emissions estimates
+              Record activities, food entries or electricity usage
               to display your weekly charts.
             </p>
           </div>
@@ -231,22 +262,21 @@
         }
 
         <small class="chart-note">
-          Activities without verified emissions estimates are excluded
-          from emissions charts.
+          CO₂ and CO₂e are displayed separately.
+          Records without emissions estimates are excluded from charts.
         </small>
 
       </section>
 
-      <!-- Recorded activities -->
+      <!-- Transport activities -->
       <section class="content-panel">
 
         <div class="panel-heading">
           <div>
-            <span class="section-label">ACTIVITY BREAKDOWN</span>
+            <span class="section-label">TRANSPORT BREAKDOWN</span>
             <h2>Your Recorded Activities</h2>
           </div>
-
-          <span class="panel-icon">📋</span>
+          <span class="panel-icon">🚶</span>
         </div>
 
         @if (weeklyActivities.length > 0) {
@@ -327,14 +357,147 @@
             <span>📝</span>
             <h3>No activities recorded this week</h3>
             <p>
-              Record an activity to monitor your weekly progress.
+              Record an activity to monitor your transport impact.
             </p>
-
             <a
               routerLink="/activity-tracker"
               class="primary-button"
             >
               Record an Activity
+            </a>
+          </div>
+
+        }
+
+      </section>
+
+      <!-- Food entries -->
+      <section class="content-panel">
+
+        <div class="panel-heading">
+          <div>
+            <span class="section-label">FOOD BREAKDOWN</span>
+            <h2>Your Food Entries</h2>
+          </div>
+          <span class="panel-icon">🍎</span>
+        </div>
+
+        @if (weeklyFoodEntries.length > 0) {
+
+          <div class="activity-list">
+
+            @for (entry of weeklyFoodEntries; track entry.id) {
+
+              <article class="activity-item">
+                <div class="activity-details">
+
+                  <h3>{{ entry.food_name_snapshot }}</h3>
+
+                  <p>
+                    <strong>Date:</strong>
+                    {{ entry.activity_date }}
+                  </p>
+
+                  <p>
+                    <strong>Quantity:</strong>
+                    {{ entry.quantity_grams | number:'1.0-0' }} g
+                  </p>
+
+                  <div class="emissions-result">
+                    <strong>Emissions estimate:</strong>
+                    <p>
+                      {{ entry.emissions_kg_co2e | number:'1.2-2' }}
+                      kg CO₂e
+                    </p>
+                  </div>
+
+                </div>
+              </article>
+
+            }
+
+          </div>
+
+        } @else {
+
+          <div class="empty-state">
+            <span>🍎</span>
+            <h3>No food entries recorded this week</h3>
+            <p>
+              Record food consumption to monitor its CO₂e impact.
+            </p>
+            <a
+              routerLink="/food-tracker"
+              class="primary-button"
+            >
+              Record Food
+            </a>
+          </div>
+
+        }
+
+      </section>
+
+      <!-- Electricity entries -->
+      <section class="content-panel">
+
+        <div class="panel-heading">
+          <div>
+            <span class="section-label">ELECTRICITY BREAKDOWN</span>
+            <h2>Your Electricity Entries</h2>
+          </div>
+          <span class="panel-icon">⚡</span>
+        </div>
+
+        @if (weeklyElectricityEntries.length > 0) {
+
+          <div class="activity-list">
+
+            @for (entry of weeklyElectricityEntries; track entry.id) {
+
+              <article class="activity-item">
+                <div class="activity-details">
+
+                  <h3>Electricity Usage</h3>
+
+                  <p>
+                    <strong>Date:</strong>
+                    {{ entry.activity_date }}
+                  </p>
+
+                  <p>
+                    <strong>Electricity used:</strong>
+                    {{ entry.quantity_kwh | number:'1.2-2' }} kWh
+                  </p>
+
+                  <div class="emissions-result">
+                    <strong>Emissions estimate:</strong>
+                    <p>
+                      {{ entry.emissions_kg_co2 | number:'1.2-2' }}
+                      kg CO₂
+                    </p>
+                  </div>
+
+                </div>
+              </article>
+
+            }
+
+          </div>
+
+        } @else {
+
+          <div class="empty-state">
+            <span>⚡</span>
+            <h3>No electricity entries recorded this week</h3>
+            <p>
+              Record electricity usage to monitor its CO₂ impact.
+            </p>
+            <a
+              routerLink="/electricity-tracker"
+              class="primary-button"
+            >
+              Record Electricity
             </a>
           </div>
 
@@ -350,51 +513,65 @@
             <span class="section-label">YOUR TRENDS</span>
             <h2>Daily Emissions Breakdown</h2>
           </div>
-
           <span class="panel-icon">📅</span>
         </div>
 
-        <div class="daily-breakdown">
+       
+<div class="daily-breakdown">
 
-          @for (day of dailyEmissions; track day.date) {
+  @for (day of dailyEmissions; track day.date) {
 
-            <article class="daily-item">
+    <article
+      class="daily-item"
+      [class.no-records]="
+        day.activityCount === 0 &&
+        day.foodEntryCount === 0 &&
+        day.electricityEntryCount === 0
+      "
+    >
 
-              <div>
-                <h3>{{ day.label }}</h3>
-                <small>{{ day.date }}</small>
-                <p>{{ day.activityCount }} activities</p>
-              </div>
+      <div class="daily-info">
+        <h3>{{ day.label }}</h3>
+        <small>{{ day.date }}</small>
 
-              <div class="daily-emissions">
+        @if (
+          day.activityCount > 0 ||
+          day.foodEntryCount > 0 ||
+          day.electricityEntryCount > 0
+        ) {
+          <p>{{ day.activityCount }} activities</p>
+          <p>{{ day.foodEntryCount }} food entries</p>
+          <p>{{ day.electricityEntryCount }} electricity entries</p>
+        } @else {
+          <p class="no-records-text">No records for this day</p>
+        }
+      </div>
 
-                <p>
-                  CO₂:
-
-                  @if (day.hasCo2Data) {
-                    {{ day.co2 | number:'1.2-2' }} kg
-                  } @else {
-                    Not available
-                  }
-                </p>
-
-                <p>
-                  CO₂e:
-
-                  @if (day.hasCo2eData) {
-                    {{ day.co2e | number:'1.2-2' }} kg
-                  } @else {
-                    Not available
-                  }
-                </p>
-
-              </div>
-
-            </article>
-
+      <div class="daily-emissions">
+        <p>
+          CO₂:
+          @if (day.hasCo2Data) {
+            {{ day.co2 | number:'1.2-2' }} kg
+          } @else {
+            —
           }
+        </p>
 
-        </div>
+        <p>
+          CO₂e:
+          @if (day.hasCo2eData) {
+            {{ day.co2e | number:'1.2-2' }} kg
+          } @else {
+            —
+          }
+        </p>
+      </div>
+
+    </article>
+
+  }
+
+</div>
 
       </section>
 
