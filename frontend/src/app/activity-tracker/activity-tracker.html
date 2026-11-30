@@ -149,9 +149,9 @@
       <p class="error-message">{{ errorMessage }}</p>
     }
 
-    @if (!isLoading && activities.length === 0) {
+     @if (!isLoading && !errorMessage && activities.length === 0) {
       <p>No activities recorded yet. Add your first activity above.</p>
-    } @else {
+    }   @else if (activities.length > 0) {
       @for (activity of activities; track activity.id ?? $index) {
         <div class="activity-card">
           <h3>{{ activity.type }}</h3>

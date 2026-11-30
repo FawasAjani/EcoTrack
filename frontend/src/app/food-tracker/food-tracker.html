@@ -148,26 +148,36 @@
       An overview of your recorded food consumption.
     </p>
 
-    <div class="summary-cards">
+    <div *ngIf="isLoadingHistory" class="status-message">
+  Loading food summary...
+</div>
 
-      <article class="summary-card">
-        <h3>Total Food Entries</h3>
-        <p class="summary-value">
-          {{ totalFoodEntries }}
-        </p>
-        <span>Recorded entries</span>
-      </article>
+<div *ngIf="historyErrorMessage" class="error-message" role="alert">
+  Food summary is unavailable because your history could not be loaded.
+</div>
 
-      <article class="summary-card">
-        <h3>Total Food Emissions</h3>
-        <p class="summary-value">
-          {{ totalFoodEmissions | number:'1.3-3' }}
-        </p>
-        <span>kg CO&#8322;e</span>
-      </article>
+<div
+  *ngIf="!isLoadingHistory && !historyErrorMessage"
+  class="summary-cards"
+>
 
-    </div>
+  <article class="summary-card">
+    <h3>Total Food Entries</h3>
+    <p class="summary-value">
+      {{ totalFoodEntries }}
+    </p>
+    <span>Recorded entries</span>
+  </article>
 
+  <article class="summary-card">
+    <h3>Total Food Emissions</h3>
+    <p class="summary-value">
+      {{ totalFoodEmissions | number:'1.3-3' }}
+    </p>
+    <span>kg CO&#8322;e</span>
+  </article>
+
+</div>
   </section>
 
   <!-- Persistent Food History -->
