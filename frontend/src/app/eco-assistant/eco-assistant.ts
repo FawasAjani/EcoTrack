@@ -5,7 +5,8 @@ import { CommonModule } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import {
   EcoAssistantService,
-  EcoRecommendation
+  EcoRecommendation,
+  EcoChatMessage
 } from '../services/eco-assistant.service';
 
 interface ChatMessage {
@@ -69,6 +70,13 @@ export class EcoAssistant implements OnInit {
       return;
     }
 
+    // Keep the previous messages as context for the next question.
+    const conversationHistory: EcoChatMessage[] =
+      this.chatMessages.slice(-12).map(({ role, content }) => ({
+        role,
+        content
+      }));
+
     this.chatMessages.push({
       role: 'user',
       content: message
@@ -81,7 +89,10 @@ export class EcoAssistant implements OnInit {
 
     try {
       const response =
-        await this.ecoAssistantService.sendMessage(message);
+        await this.ecoAssistantService.sendMessage(
+          message,
+          conversationHistory
+        );
 
       this.chatMessages.push({
         role: 'assistant',

@@ -76,14 +76,18 @@ def get_recommendations():
 
 @eco_assistant_bp.route("/chat", methods=["POST"])
 def chat():
-    """Generate an AI response using the authenticated user's data."""
+    """Generate an AI response using authenticated user data and chat history."""
 
     client, user_id, error_response = get_authenticated_client()
 
     if error_response:
         return error_response
 
-    data = request.get_json(silent=True) or {}
+    data = request.get_json(silent=True)
+
+    if not isinstance(data, dict):
+        data = {}
+
     user_message = data.get("message")
 
     if not isinstance(user_message, str) or not user_message.strip():
@@ -100,12 +104,62 @@ def chat():
             "message": "Your message must be 2000 characters or fewer."
         }), 400
 
+    # Validate and limit the previous conversation history.
+    history = data.get("history", [])
+
+    if not isinstance(history, list):
+        return jsonify({
+            "status": "error",
+            "message": "Invalid conversation history."
+        }), 400
+
+    validated_history = []
+
+    for item in history[-12:]:
+        if not isinstance(item, dict):
+            return jsonify({
+                "status": "error",
+                "message": "Invalid conversation history."
+            }), 400
+
+        role = item.get("role")
+        content = item.get("content")
+
+        if role not in ("user", "assistant"):
+            return jsonify({
+                "status": "error",
+                "message": "Invalid conversation message role."
+            }), 400
+
+        if not isinstance(content, str):
+            return jsonify({
+                "status": "error",
+                "message": "Invalid conversation message content."
+            }), 400
+
+        content = content.strip()
+
+        if not content:
+            continue
+
+        if len(content) > 2000:
+            return jsonify({
+                "status": "error",
+                "message": "Conversation messages must be 2000 characters or fewer."
+            }), 400
+
+        validated_history.append({
+            "role": role,
+            "content": content
+        })
+
     try:
         recommendations = get_user_recommendations(client, user_id)
 
         ai_response = generate_ai_response(
             user_message,
-            recommendations
+            recommendations,
+            validated_history
         )
 
         return jsonify({

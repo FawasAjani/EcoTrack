@@ -1,3 +1,4 @@
+
 import { Injectable } from '@angular/core';
 import { HttpClient, HttpHeaders } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
@@ -9,6 +10,11 @@ export interface EcoRecommendation {
   message: string;
   impact_type: string;
   priority: string;
+}
+
+export interface EcoChatMessage {
+  role: 'user' | 'assistant';
+  content: string;
 }
 
 interface EcoAssistantResponse {
@@ -58,13 +64,19 @@ export class EcoAssistantService {
     return response.recommendations;
   }
 
-  async sendMessage(message: string): Promise<string> {
+  async sendMessage(
+    message: string,
+    history: EcoChatMessage[] = []
+  ): Promise<string> {
     const headers = await this.getHeaders();
 
     const response = await firstValueFrom(
       this.http.post<EcoChatResponse>(
         `${this.apiUrl}/chat`,
-        { message },
+        {
+          message,
+          history: history.slice(-12)
+        },
         { headers }
       )
     );
