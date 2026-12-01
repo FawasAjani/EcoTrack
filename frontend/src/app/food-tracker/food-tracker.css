@@ -400,7 +400,7 @@
   cursor: not-allowed;
 }
 
-/* Food catalogue */
+/* Food catalogue cards */
 .food-item {
   display: flex;
   align-items: center;
@@ -556,4 +556,44 @@ footer {
     flex-wrap: wrap;
     gap: 12px;
   }
+}
+
+/* Expandable  Food Catalogue */
+.food-catalogue-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  cursor: pointer;
+  list-style: none;
+}
+
+.food-catalogue-header::-webkit-details-marker {
+  display: none;
+}
+
+.catalogue-title {
+  color: #244b32;
+  font-size: 21px;
+  font-weight: 750;
+}
+
+.catalogue-toggle {
+  color: #197a40;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.catalogue-toggle::after {
+  content: " +";
+  font-size: 17px;
+}
+
+.food-catalogue[open] .catalogue-toggle::after {
+  content: " −";
+}
+
+.food-catalogue > .section-description {
+  margin-top: 20px;
 }

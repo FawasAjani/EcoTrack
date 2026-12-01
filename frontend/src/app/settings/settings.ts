@@ -1,4 +1,3 @@
-
 import { Component, OnInit, ChangeDetectorRef } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
@@ -14,16 +13,13 @@ import { ThemeService, ThemePreference } from '../services/theme.service';
   styleUrl: './settings.css',
 })
 export class Settings implements OnInit {
-  fullName = '';
   email = '';
 
   themePreference: ThemePreference;
 
   loading = true;
-  saving = false;
   loggingOut = false;
 
-  successMessage = '';
   errorMessage = '';
 
   constructor(
@@ -58,7 +54,6 @@ export class Settings implements OnInit {
         return;
       }
 
-      this.fullName = user.fullName;
       this.email = user.email;
 
     } catch (error: any) {
@@ -76,50 +71,6 @@ export class Settings implements OnInit {
     this.themeService.setTheme(theme);
   }
 
-  async saveProfile(): Promise<void> {
-    this.successMessage = '';
-    this.errorMessage = '';
-
-    const trimmedName = this.fullName.trim();
-
-    if (!trimmedName) {
-      this.errorMessage = 'Please enter your name.';
-      this.cdr.markForCheck();
-      return;
-    }
-
-    if (trimmedName.length > 100) {
-      this.errorMessage =
-        'Your name cannot exceed 100 characters.';
-      this.cdr.markForCheck();
-      return;
-    }
-
-    this.saving = true;
-    this.cdr.markForCheck();
-
-    try {
-      const { error } =
-        await this.supabaseService.updateProfile(trimmedName);
-
-      if (error) {
-        throw error;
-      }
-
-      this.fullName = trimmedName;
-      this.successMessage =
-        'Your profile has been updated successfully.';
-
-    } catch (error: any) {
-      this.errorMessage =
-        error?.message || 'Unable to update your profile.';
-
-    } finally {
-      this.saving = false;
-      this.cdr.markForCheck();
-    }
-  }
-
   async logout(): Promise<void> {
     const confirmed = window.confirm(
       'Are you sure you want to log out of EcoTrack?'
@@ -131,7 +82,6 @@ export class Settings implements OnInit {
 
     this.loggingOut = true;
     this.errorMessage = '';
-    this.successMessage = '';
     this.cdr.markForCheck();
 
     try {
