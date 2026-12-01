@@ -10,15 +10,20 @@ export class ThemeService {
 
   readonly theme = signal<ThemePreference>(this.getSavedTheme());
 
+  private readonly systemThemeQuery: MediaQueryList | null =
+    typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function'
+      ? window.matchMedia('(prefers-color-scheme: dark)')
+      : null;
+
   constructor() {
     this.applyTheme(this.theme());
 
-    window.matchMedia('(prefers-color-scheme: dark)')
-      .addEventListener('change', () => {
-        if (this.theme() === 'system') {
-          this.applyTheme('system');
-        }
-      });
+    this.systemThemeQuery?.addEventListener('change', () => {
+      if (this.theme() === 'system') {
+        this.applyTheme('system');
+      }
+    });
   }
 
   setTheme(theme: ThemePreference): void {
@@ -42,9 +47,11 @@ export class ThemeService {
   }
 
   private applyTheme(theme: ThemePreference): void {
-    const isDark = theme === 'dark' ||
-      (theme === 'system' &&
-        window.matchMedia('(prefers-color-scheme: dark)').matches);
+    const prefersDark = this.systemThemeQuery?.matches ?? false;
+
+    const isDark =
+      theme === 'dark' ||
+      (theme === 'system' && prefersDark);
 
     document.documentElement.setAttribute(
       'data-theme',
